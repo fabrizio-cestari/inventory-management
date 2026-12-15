@@ -39,5 +39,8 @@ purchase_orders = load_json_file('purchase_orders.json')
 # lost when the server restarts.
 restock_orders = []
 
+# Tasks created from the header's tasks panel. In-memory only, like restock_orders.
+tasks = []
+
 # All data is now loaded from JSON files in the data/ directory
 # This allows for easier maintenance and updates of the sample data

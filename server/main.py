@@ -1,9 +1,10 @@
 from datetime import datetime, timedelta
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional
+from itertools import count
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
-from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, restock_orders
+from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, restock_orders, tasks
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -103,6 +104,9 @@ class BacklogItem(BaseModel):
     days_delayed: int
     priority: str
     has_purchase_order: Optional[bool] = False
+    # Id of the backlog item's purchase order, if any. The dashboard uses it to
+    # show "View PO" instead of "Create PO".
+    purchase_order_id: Optional[str] = None
 
 class PurchaseOrder(BaseModel):
     id: str
@@ -117,11 +121,25 @@ class PurchaseOrder(BaseModel):
 
 class CreatePurchaseOrderRequest(BaseModel):
     backlog_item_id: str
-    supplier_name: str
-    quantity: int
-    unit_cost: float
+    supplier_name: str = Field(..., min_length=1)
+    quantity: int = Field(..., gt=0)
+    unit_cost: float = Field(..., gt=0, allow_inf_nan=False)
     expected_delivery_date: str
     notes: Optional[str] = None
+
+# Tasks use camelCase dueDate to match the frontend's built-in mock tasks
+# (useAuth.js), since both kinds are rendered by the same TasksModal.
+class Task(BaseModel):
+    id: str
+    title: str
+    priority: str
+    dueDate: str
+    status: str
+
+class CreateTaskRequest(BaseModel):
+    title: str = Field(..., min_length=1)
+    priority: Literal['high', 'medium', 'low'] = 'medium'
+    dueDate: str
 
 class RestockItem(BaseModel):
     sku: str
@@ -300,10 +318,97 @@ def get_backlog():
     for item in backlog_items:
         item_dict = dict(item)
         # Check if this backlog item has a purchase order
-        has_po = any(po["backlog_item_id"] == item["id"] for po in purchase_orders)
-        item_dict["has_purchase_order"] = has_po
+        po = find_purchase_order(item["id"])
+        item_dict["has_purchase_order"] = po is not None
+        item_dict["purchase_order_id"] = po["id"] if po else None
         result.append(item_dict)
     return result
+
+def find_purchase_order(backlog_item_id: str) -> Optional[dict]:
+    return next((po for po in purchase_orders if po["backlog_item_id"] == backlog_item_id), None)
+
+def parse_iso_date(value: str, field: str) -> None:
+    """Reject anything that isn't a YYYY-MM-DD date with a 400."""
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{field} must be a date in YYYY-MM-DD format")
+
+@app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
+def get_purchase_order_by_backlog_item(backlog_item_id: str):
+    """Get the purchase order raised for a backlog item."""
+    po = find_purchase_order(backlog_item_id)
+    if not po:
+        raise HTTPException(status_code=404, detail=f"Purchase order for backlog item {backlog_item_id} not found")
+    return po
+
+@app.post("/api/purchase-orders", response_model=PurchaseOrder, status_code=201)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Create a purchase order for a backlog item (in memory only)."""
+    if not any(b["id"] == request.backlog_item_id for b in backlog_items):
+        raise HTTPException(status_code=404, detail=f"Backlog item {request.backlog_item_id} not found")
+    # One PO per backlog item: the dashboard switches to "View PO" once one exists.
+    if find_purchase_order(request.backlog_item_id):
+        raise HTTPException(status_code=409, detail="A purchase order already exists for this backlog item")
+    parse_iso_date(request.expected_delivery_date, "expected_delivery_date")
+
+    now = datetime.now()
+    po = {
+        'id': f"PO-{now.year}-{len(purchase_orders) + 1:04d}",
+        'backlog_item_id': request.backlog_item_id,
+        'supplier_name': request.supplier_name.strip(),
+        'quantity': request.quantity,
+        'unit_cost': request.unit_cost,
+        'expected_delivery_date': request.expected_delivery_date,
+        'status': 'Pending',
+        'created_date': now.date().isoformat(),
+        'notes': request.notes,
+    }
+    purchase_orders.append(po)
+    return po
+
+# Task ids are strings ("task-N") so they can never collide with the numeric
+# ids of the frontend's built-in mock tasks; App.vue tells them apart by id.
+_task_ids = count(1)
+
+def find_task(task_id: str) -> dict:
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if not task:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    return task
+
+@app.get("/api/tasks", response_model=List[Task])
+def get_tasks():
+    """Get tasks created through the API, newest first."""
+    return list(reversed(tasks))
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(request: CreateTaskRequest):
+    """Create a task (in memory only)."""
+    parse_iso_date(request.dueDate, "dueDate")
+    task = {
+        'id': f"task-{next(_task_ids)}",
+        'title': request.title.strip(),
+        'priority': request.priority,
+        'dueDate': request.dueDate,
+        'status': 'pending',
+    }
+    tasks.append(task)
+    return task
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def toggle_task(task_id: str):
+    """Toggle a task between pending and completed."""
+    task = find_task(task_id)
+    task['status'] = 'completed' if task['status'] == 'pending' else 'pending'
+    return task
+
+@app.delete("/api/tasks/{task_id}", response_model=Task)
+def delete_task(task_id: str):
+    """Delete a task and return it."""
+    task = find_task(task_id)
+    tasks.remove(task)
+    return task
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(
