@@ -35,5 +35,12 @@ recent_transactions = load_json_file('transactions.json')
 # Load purchase orders
 purchase_orders = load_json_file('purchase_orders.json')
 
+# Restock orders submitted from the Restocking tab. In-memory only: they are
+# lost when the server restarts.
+restock_orders = []
+
+# Tasks created from the header's tasks panel. In-memory only, like restock_orders.
+tasks = []
+
 # All data is now loaded from JSON files in the data/ directory
 # This allows for easier maintenance and updates of the sample data

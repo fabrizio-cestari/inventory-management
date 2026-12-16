@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -106,6 +107,16 @@ export default {
     title: '注文',
     description: '顧客注文の表示と管理',
     allOrders: 'すべての注文',
+    submittedOrders: {
+      title: '発注済みの注文',
+      empty: '送信済みの補充発注はまだありません。',
+      status: '発注済み',
+      leadTime: 'リードタイム（日）',
+      daysRemaining: '残り日数',
+      arrived: '到着済み',
+      totalCost: '総コスト',
+      days: '{count}日'
+    },
     totalOrders: '総注文数',
     totalRevenue: '総収益',
     avgOrderValue: '平均注文額',
@@ -126,6 +137,36 @@ export default {
       status: 'ステータス',
       expectedDelivery: '予定配達日',
       actualDelivery: '実際の配達日'
+    }
+  },
+
+  // 補充発注
+  restocking: {
+    title: '補充発注',
+    description: '予算内で需要ギャップを埋めるための推奨購入',
+    budgetTitle: '補充予算',
+    budget: '予算',
+    recommendedTotal: '推奨合計',
+    remaining: '残予算',
+    itemsCount: '品目数',
+    recommendations: '推奨リスト',
+    empty: 'この予算で購入できる品目はありません。予算を増やしてください。',
+    placeOrder: '発注する',
+    submitting: '送信中...',
+    failed: '発注に失敗しました',
+    loadFailed: '推奨の読み込みに失敗しました',
+    confirmTitle: '発注が完了しました',
+    confirmDetail: '注文 {orderNumber}（合計 {total}）を送信しました。納品予定日: {date}',
+    viewOrders: '注文一覧で確認',
+    table: {
+      sku: 'SKU',
+      item: '品目',
+      trend: 'トレンド',
+      demandGap: '需要ギャップ',
+      quantity: '発注数量',
+      unitCost: '単価',
+      lineTotal: '小計',
+      leadTime: 'リードタイム（日）'
     }
   },
 
@@ -324,6 +365,32 @@ export default {
     filter: 'フィルター',
     export: 'エクスポート',
     items: '件'
+  },
+
+  // Purchase orders
+  purchaseOrder: {
+    createTitle: '発注書の作成',
+    viewTitle: '発注書の詳細',
+    orderId: '注文ID',
+    sku: 'SKU',
+    item: '商品',
+    shortage: '不足数',
+    units: '個',
+    supplierName: '仕入先名',
+    quantity: '数量',
+    unitCost: '単価',
+    unitCostInput: '単価 (USD)',
+    expectedDelivery: '納品予定日',
+    notes: '備考 (任意)',
+    total: '合計',
+    submit: '発注書を作成',
+    submitting: '作成中...',
+    poId: '発注書ID',
+    status: 'ステータス',
+    createdDate: '作成日',
+    loading: '発注書を読み込み中...',
+    loadError: '発注書の読み込みに失敗しました',
+    createError: '発注書の作成に失敗しました'
   },
 
   // Product Names
